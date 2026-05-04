@@ -1,0 +1,11 @@
+{
+    "display_name": "Mobile Keyboard Fix",
+    "loading_order": 1,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "",
+    "author": "noz",
+    "version": "1.0.0",
+    "homePage": ""
+}
