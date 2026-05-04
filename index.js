@@ -11,7 +11,7 @@
  *   Monkey-patch AutoComplete.prototype，为 updatePosition /
  *   updateFloatingPosition 注入 isActive 守卫，消除虚拟键盘
  *   弹出时 38 个实例的无效强制重排。
- *   尊重用户设置地默认关闭宏补全 (showInAllMacroFields)。
+ *   首次安装时默认关闭 "Show in all macro fields"（不影响展开编辑器和 Ctrl+Space）。
  */
 
 import { isMobile } from '../../../RossAscends-mods.js';
@@ -51,21 +51,31 @@ function patchAutoComplete() {
     console.info(`${LOG_PREFIX} AutoComplete.prototype patched — isActive guard injected`);
 }
 
+/** localStorage 键：标记"首次默认关闭 Show in all macro fields"是否已执行 */
+const MKF_MACRO_INIT_KEY = 'mkf_showInAllMacroFields_initialized';
+
 /**
- * 尊重用户设置地默认关闭宏补全。
+ * 首次安装时默认关闭 "Show in all macro fields"。
  *
- * 仅在用户曾手动开启 showInAllMacroFields 时才将其关闭。
- * 用户在酒馆设置中重新开启后，插件下次加载不会再覆盖。
+ * 使用 localStorage 标记确保只在插件首次加载时执行一次。
+ * 之后无论用户如何修改该选项，插件都不再干预。
+ * 需在 DOM 就绪后调用，以便同步 UI checkbox 状态。
  */
-function disableMacroAutoCompleteByDefault() {
+function initShowInAllMacroFieldsDefault() {
+    // 已经初始化过 -> 不再干预，尊重用户设置
+    if (localStorage.getItem(MKF_MACRO_INIT_KEY)) return;
+
     try {
-        if (power_user?.stscript?.autocomplete?.showInAllMacroFields) {
+        if (power_user?.stscript?.autocomplete) {
             power_user.stscript.autocomplete.showInAllMacroFields = false;
+            // 同步 UI checkbox，确保视觉与数据一致
+            $('#stscript_autocomplete_showInAllMacroFields').prop('checked', false);
             saveSettingsDebounced();
-            console.info(`${LOG_PREFIX} showInAllMacroFields disabled`);
+            // 成功后才标记已初始化，后续加载不再执行
+            localStorage.setItem(MKF_MACRO_INIT_KEY, '1');
+            console.info(`${LOG_PREFIX} First install: "Show in all macro fields" set to off`);
         }
     } catch {
-        // 低版本可能没有此属性路径，静默忽略
         console.debug(`${LOG_PREFIX} showInAllMacroFields not available, skipping`);
     }
 }
@@ -162,19 +172,24 @@ function setupMobileKeyboardFix() {
 // 入口
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-// Feature 2 在模块顶层执行（越早越好，赶在 initMacroAutoComplete 之前）
+// Feature 2 性能补丁：在模块顶层执行（越早越好，赶在 initMacroAutoComplete 之前）
 try {
     patchAutoComplete();
-    disableMacroAutoCompleteByDefault();
 } catch (e) {
-    console.error(`${LOG_PREFIX} Feature 2 (AutoComplete patch) failed:`, e);
+    console.error(`${LOG_PREFIX} AutoComplete isActive guard patch failed:`, e);
 }
 
-// Feature 1 需要等 DOM 就绪（#send_textarea 必须存在）
+// Feature 1 + "Show in all macro fields" 默认值：需要等 DOM 就绪
 jQuery(() => {
     try {
         setupMobileKeyboardFix();
     } catch (e) {
         console.error(`${LOG_PREFIX} Feature 1 (mobile keyboard fix) failed:`, e);
+    }
+
+    try {
+        initShowInAllMacroFieldsDefault();
+    } catch (e) {
+        console.error(`${LOG_PREFIX} "Show in all macro fields" default init failed:`, e);
     }
 });
