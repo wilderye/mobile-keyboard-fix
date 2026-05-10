@@ -1,11 +1,11 @@
 {
-    "display_name": "Mobile Keyboard Fix",
+    "display_name": "移动键盘优化",
     "loading_order": 1,
     "requires": [],
     "optional": [],
     "js": "index.js",
     "css": "",
     "author": "荒行",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "homePage": ""
 }
